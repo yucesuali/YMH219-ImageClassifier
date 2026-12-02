@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 namespace ClassifierApp.Core;
@@ -33,6 +34,42 @@ public static class ImageFileValidator
         using Image image = Load(path);
         if (image.Width < 1 || image.Height < 1)
             throw new ClassifierException("Geçersiz resim", $"\"{Path.GetFileName(path)}\" boş bir resim.");
+    }
+
+    /// <summary>
+    /// Dosyanın ilk baytlarına (imzasına) bakarak TensorFlow'un doğrudan çözebileceği
+    /// bir biçim (JPEG, PNG, GIF) olup olmadığını söyler. Uzantıya güvenilmez.
+    /// </summary>
+    public static bool IsModelReadable(string path)
+    {
+        var header = new byte[4];
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            if (stream.Read(header, 0, header.Length) < header.Length)
+                return false;
+        }
+
+        bool jpeg = header[0] == 0xFF && header[1] == 0xD8;
+        bool png = header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47;
+        bool gif = header[0] == 0x47 && header[1] == 0x49 && header[2] == 0x46;
+        return jpeg || png || gif;
+    }
+
+    /// <summary>Resmi geçici klasöre PNG olarak yazar ve yolunu döndürür (silmek çağırana aittir).</summary>
+    public static string ConvertToTempPng(string path)
+    {
+        string temp = Path.Combine(Path.GetTempPath(), $"rps-{Guid.NewGuid():N}.png");
+        using Image image = Load(path);
+        try
+        {
+            image.Save(temp, ImageFormat.Png);
+        }
+        catch (Exception ex) when (ex is ExternalException or IOException or UnauthorizedAccessException)
+        {
+            throw new ClassifierException("Resim dönüştürülemedi",
+                $"\"{Path.GetFileName(path)}\" model için PNG'ye dönüştürülemedi: {ex.Message}", ex);
+        }
+        return temp;
     }
 
     /// <summary>

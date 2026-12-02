@@ -70,20 +70,34 @@ public sealed class ClassifierEngine : IDisposable
 
         ImageFileValidator.Validate(imagePath);
 
+        // TensorFlow yalnızca JPEG/PNG/GIF çözebiliyor; BMP gibi diğer biçimler geçici PNG'ye çevrilir
+        string? tempFile = ImageFileValidator.IsModelReadable(imagePath) ? null : ImageFileValidator.ConvertToTempPng(imagePath);
+
         ImageOutput output;
         try
         {
             lock (_sync)
-                output = _engine.Predict(new ImageInput { ImagePath = imagePath });
+                output = _engine.Predict(new ImageInput { ImagePath = tempFile ?? imagePath });
         }
         catch (Exception ex)
         {
             throw new ClassifierException("Tahmin yapılamadı",
                 $"\"{Path.GetFileName(imagePath)}\" için tahmin yapılamadı. Resim biçimi model tarafından okunamıyor olabilir.\n\nAyrıntı: {ex.Message}", ex);
         }
+        finally
+        {
+            if (tempFile != null)
+                TryDelete(tempFile);
+        }
 
         if (output.Score.Length != _labels.Count)
             throw new ClassifierException("Tahmin yapılamadı", "Modelin döndürdüğü olasılık sayısı sınıf sayısıyla uyuşmuyor.");
+
+        // Olasılıkların toplamı 1 olmalı; değilse resim modelde çözülememiştir
+        float sum = output.Score.Sum();
+        if (float.IsNaN(sum) || sum < 0.9f || sum > 1.1f)
+            throw new ClassifierException("Tahmin yapılamadı",
+                $"\"{Path.GetFileName(imagePath)}\" model tarafından çözülemedi; geçerli bir olasılık üretilemedi.");
 
         var scores = _labels.Select((label, i) => new ClassScore(label, output.Score[i])).ToList();
         return new PredictionResult(imagePath, ClassLabel.From(output.PredictedLabel), scores, DateTime.Now);
@@ -95,6 +109,18 @@ public sealed class ClassifierEngine : IDisposable
         {
             _engine?.Dispose();
             _engine = null;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Geçici dosya silinemezse sistem temizliğine bırakılır
         }
     }
 
