@@ -34,7 +34,10 @@ internal static class WindowThemeHelper
         }
     }
 
-    /// <summary>ListView'in kaydırma çubuklarını ve sütun başlığı şeridini koyu yapar.</summary>
+    /// <summary>
+    /// ListView'in sütun başlığı şeridini koyu yapar. Listenin kendisine tema verilmez;
+    /// Windows 11 koyu liste teması boş alanda sütun ayırıcı çizgileri çiziyor.
+    /// </summary>
     public static void ApplyDarkListView(ListView listView)
     {
         try

@@ -79,14 +79,16 @@ public class ConfidenceGauge : Control
             g.DrawArc(arcPen, ring, -90f, Math.Min(sweep, 359.9f));
         }
 
-        // Ortadaki yazılar
+        // Ortadaki yazılar: yükseklikler ölçülüp iki satır birlikte ortalanır (DPI'dan bağımsız)
         string valueText = _target.HasValue ? _shown.ToString("P1") : "—";
-        var center = new Rectangle(0, (int)(Height / 2f - 26), Width, 36);
-        TextRenderer.DrawText(g, valueText, AppTheme.GaugeValueFont, center, AppTheme.Text,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        var caption = new Rectangle(0, center.Bottom, Width, 20);
-        TextRenderer.DrawText(g, "güven", AppTheme.SmallFont, caption, AppTheme.TextMuted,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.Top);
+        const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPadding;
+        Size valueSize = TextRenderer.MeasureText(g, valueText, AppTheme.GaugeValueFont, Size.Empty, flags);
+        Size captionSize = TextRenderer.MeasureText(g, "güven", AppTheme.SmallFont, Size.Empty, flags);
+        int top = (Height - valueSize.Height - captionSize.Height) / 2;
+        TextRenderer.DrawText(g, valueText, AppTheme.GaugeValueFont,
+            new Rectangle(0, top, Width, valueSize.Height), AppTheme.Text, flags);
+        TextRenderer.DrawText(g, "güven", AppTheme.SmallFont,
+            new Rectangle(0, top + valueSize.Height, Width, captionSize.Height), AppTheme.TextMuted, flags);
     }
 
     protected override void Dispose(bool disposing)
