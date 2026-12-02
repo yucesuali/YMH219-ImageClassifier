@@ -13,4 +13,19 @@
     <AssemblyTitle>Image Classifier</AssemblyTitle>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML" Version="6.0.0" />
+    <PackageReference Include="Microsoft.ML.ImageAnalytics" Version="6.0.0" />
+    <PackageReference Include="Microsoft.ML.Vision" Version="6.0.0" />
+    <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.11.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Trainer'ın ürettiği model, derleme çıktısında MLModel/ klasörüne kopyalanır.
+         Dosya yoksa derleme yine başarılı olur; uygulama açılışta anlaşılır bir uyarı verir. -->
+    <None Include="..\MLModel\rps-model.zip" Link="MLModel\rps-model.zip" Condition="Exists('..\MLModel\rps-model.zip')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
