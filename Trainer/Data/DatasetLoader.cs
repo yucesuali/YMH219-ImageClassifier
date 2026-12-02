@@ -2,7 +2,7 @@ namespace Trainer.Data;
 
 /// <summary>
 /// dataset/&lt;sınıf&gt;/ klasörlerindeki resimleri okur ve her sınıfı ayrı ayrı
-/// (katmanlı) eğitim/test olarak böler. Sabit tohum sayesinde her çalıştırmada
+/// (katmanlı) eğitim/doğrulama/test olarak böler. Sabit tohum sayesinde her çalıştırmada
 /// aynı bölme oluşur.
 /// </summary>
 public sealed class DatasetLoader
@@ -11,15 +11,17 @@ public sealed class DatasetLoader
 
     private readonly string _datasetFolder;
     private readonly double _testFraction;
+    private readonly double _validationFraction;
     private readonly int _seed;
 
-    public DatasetLoader(string datasetFolder, double testFraction = 0.2, int seed = 1)
+    public DatasetLoader(string datasetFolder, double testFraction = 0.2, double validationFraction = 0.1, int seed = 1)
     {
-        if (testFraction <= 0 || testFraction >= 1)
-            throw new ArgumentOutOfRangeException(nameof(testFraction), "Test oranı 0 ile 1 arasında olmalı.");
+        if (testFraction <= 0 || validationFraction <= 0 || testFraction + validationFraction >= 0.9)
+            throw new ArgumentOutOfRangeException(nameof(testFraction), "Test ve doğrulama oranları geçersiz.");
 
         _datasetFolder = datasetFolder;
         _testFraction = testFraction;
+        _validationFraction = validationFraction;
         _seed = seed;
     }
 
@@ -42,6 +44,7 @@ public sealed class DatasetLoader
 
         var random = new Random(_seed);
         var train = new List<ImageData>();
+        var validation = new List<ImageData>();
         var test = new List<ImageData>();
 
         foreach (var (name, files) in classFolders)
@@ -49,19 +52,24 @@ public sealed class DatasetLoader
             if (files.Count < 5)
                 throw new TrainerException($"'{name}' sınıfında çok az resim var ({files.Count}); en az 5 gerekir.");
 
-            // Sınıf içinde karıştır, ilk kısmı teste ayır
+            // Sınıf içinde karıştır: önce test, sonra doğrulama payı ayrılır, kalanı eğitim
             var shuffled = files.OrderBy(_ => random.Next()).ToList();
             int testCount = Math.Max(1, (int)Math.Round(files.Count * _testFraction));
+            int validationCount = Math.Max(1, (int)Math.Round(files.Count * _validationFraction));
 
-            test.AddRange(shuffled.Take(testCount).Select(f => new ImageData { ImagePath = f, Label = name }));
-            train.AddRange(shuffled.Skip(testCount).Select(f => new ImageData { ImagePath = f, Label = name }));
+            test.AddRange(ToData(shuffled.Take(testCount), name));
+            validation.AddRange(ToData(shuffled.Skip(testCount).Take(validationCount), name));
+            train.AddRange(ToData(shuffled.Skip(testCount + validationCount), name));
         }
 
         // Eğitim kümesi sınıflar karışık gelsin diye tekrar karıştırılır
         train = train.OrderBy(_ => random.Next()).ToList();
 
-        return new DatasetSplit(train, test, classFolders.Select(c => c.Name).ToList());
+        return new DatasetSplit(train, validation, test, classFolders.Select(c => c.Name).ToList());
     }
+
+    private static IEnumerable<ImageData> ToData(IEnumerable<string> files, string label) =>
+        files.Select(f => new ImageData { ImagePath = f, Label = label });
 
     private static List<string> GetImages(string folder) =>
         Directory.EnumerateFiles(folder)
