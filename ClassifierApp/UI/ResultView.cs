@@ -52,6 +52,7 @@ public class ResultView : UserControl
         _prediction.Text = result.Predicted.Name;
         _prediction.ForeColor = AppTheme.Text;
         _detail.Text = $"{result.FileName}  ·  {result.Time:HH:mm:ss}";
+        _detail.ForeColor = AppTheme.TextMuted;   // önceki hata renginden kalmasın
         _gauge.Value = result.Confidence;
 
         foreach (ScoreRow row in _rows)
