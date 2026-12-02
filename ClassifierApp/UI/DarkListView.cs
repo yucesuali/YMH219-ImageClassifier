@@ -98,7 +98,8 @@ public class DarkListView : ListView
         int others = 0;
         for (int i = 0; i < Columns.Count - 1; i++)
             others += Columns[i].Width;
-        int width = ClientSize.Width - others;
+        // Dikey kaydırma çubuğu sonradan çıkınca yatay çubuk oluşmasın diye onun payı ayrılır
+        int width = Width - others - SystemInformation.VerticalScrollBarWidth - 2;
         if (width > 40)
             Columns[^1].Width = width;
     }
